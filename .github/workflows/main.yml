@@ -23,7 +23,7 @@ jobs:
         run: |
           chmod +x android/build_apk.sh games/nier/tools/*.sh
           sed -i 's/hades/nier/g' android/build_apk.sh
-          head -n 35 android/build_apk.sh
+          sed -i 's/-DNX_NCE=ON/-DNX_NCE=ON -DNX_RELEASE=ON/g' android/build_apk.sh
           bash android/build_apk.sh
 
       - name: Upload APK artifact
