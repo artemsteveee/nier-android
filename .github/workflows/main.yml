@@ -9,39 +9,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout NieR repository
         uses: actions/checkout@v4
 
-      - name: Checkout Vulkan Headers
+      - name: Checkout P5R repository for diff
         uses: actions/checkout@v4
         with:
-          repository: KhronosGroup/Vulkan-Headers
-          path: vulkan-headers
+          repository: Brandon04Gonzalez/p5r-android
+          path: p5r
 
-      - name: Prepare NDK symlink & Vulkan 1.4 Headers
+      - name: Compare runtime & locate CPU affinity + Mali TBDR optimizations
         run: |
-          sudo apt-get update && sudo apt-get install -y ninja-build
-          sudo mkdir -p /usr/local/lib/android/sdk/ndk
-          sudo ln -sfn "$ANDROID_NDK_LATEST_HOME" /usr/local/lib/android/sdk/ndk/28.2.13676358
-          sudo cp -rf vulkan-headers/include/vulkan/* "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/vulkan/"
-          sudo cp -rf vulkan-headers/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
-          rm -rf vulkan-headers
-
-      - name: Generate Debug Keystore & Build APK
-        run: |
-          chmod +x android/build_apk.sh games/nier/tools/*.sh
-          mkdir -p ~/.android
-          keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          sed -i 's/hades/nier/g; s/p5r/nier/g' android/build_apk.sh
-          sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
-          sed -i 's|--ks [^ ]*|--ks ~/.android/debug.keystore|g; s|--ks-pass [^ ]*|--ks-pass pass:android|g; s|--key-pass [^ ]*|--key-pass pass:android|g' android/build_apk.sh
-          bash android/build_apk.sh
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nier-android-apk
-          path: |
-            **/*.apk
-          if-no-files-found: warn
+          echo "=== CHANGED FILES IN runtime/ ==="
+          diff -rq runtime p5r/runtime || true
+          echo "=== CPU AFFINITY / CLUSTER LOCATIONS ==="
+          grep -rn -i "affinity\|cluster" p5r/runtime/ || true
+          echo "=== MALI TBDR (NX_CHUNK_IN_PASS) LOCATIONS ==="
+          grep -rn "NX_CHUNK_IN_PASS\|shader.*worker\|worker.*clamp" p5r/runtime/ || true
