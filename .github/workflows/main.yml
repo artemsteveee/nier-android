@@ -12,12 +12,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare NDK symlink & Vulkan Headers
+      - name: Prepare NDK symlink & Vulkan 1.4 Headers
         run: |
-          sudo apt-get update && sudo apt-get install -y libvulkan-dev ninja-build
+          sudo apt-get update && sudo apt-get install -y ninja-build curl unzip
+          curl -L https://github.com -o /tmp/vh.zip
+          unzip -q /tmp/vh.zip -d /tmp/vh
           sudo mkdir -p /usr/local/lib/android/sdk/ndk
           sudo ln -sfn "$ANDROID_NDK_LATEST_HOME" /usr/local/lib/android/sdk/ndk/28.2.13676358
-          sudo cp -rf /usr/include/vulkan/* "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/vulkan/"
+          sudo cp -rf /tmp/vh/Vulkan-Headers-main/include/vulkan/* "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/vulkan/"
+          sudo cp -rf /tmp/vh/Vulkan-Headers-main/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
 
       - name: Build APK via build_apk.sh
         run: |
