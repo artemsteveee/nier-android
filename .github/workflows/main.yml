@@ -12,23 +12,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Inspect Android build scripts & NDK
+      - name: Setup latest Vulkan Headers
         run: |
-          ls -la android/ games/nier/tools/
-          echo "NDK: $ANDROID_NDK_LATEST_HOME"
-          cmake --version
-          dotnet --version || true
+          git clone --depth 1 https://github.com /tmp/vulkan-headers
+          echo "VULKAN_HEADERS_DIR=/tmp/vulkan-headers/include" >> $GITHUB_ENV
 
-      - name: Configure and compile native libraries (libnier & libnierimport)
+      - name: Inspect build_apk.sh
+        run: cat android/build_apk.sh
+
+      - name: Build APK via build_apk.sh
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          ANDROID_NDK: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          CFLAGS: -I/tmp/vulkan-headers/include
+          CXXFLAGS: -I/tmp/vulkan-headers/include
         run: |
-          mkdir -p build_android && cd build_android
-          cmake .. -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-29 \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DNX_GAME=nier \
-            -DNX_NCE=ON \
-            -DNX_RELEASE=ON \
-            -DVULKAN_SDK=/usr
-          cmake --build . --target nier nierimport -j$(nproc)
+          chmod +x android/build_apk.sh games/nier/tools/*.sh
+          bash android/build_apk.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nier-android-apk
+          path: |
+            **/*.apk
+          if-no-files-found: warn
