@@ -27,11 +27,14 @@ jobs:
           sudo cp -rf vulkan-headers/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
           rm -rf vulkan-headers
 
-      - name: Build APK via build_apk.sh
+      - name: Generate Debug Keystore & Build APK
         run: |
           chmod +x android/build_apk.sh games/nier/tools/*.sh
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           sed -i 's/hades/nier/g; s/p5r/nier/g' android/build_apk.sh
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
+          sed -i 's|--ks [^ ]*|--ks ~/.android/debug.keystore|g; s|--ks-pass [^ ]*|--ks-pass pass:android|g; s|--key-pass [^ ]*|--key-pass pass:android|g' android/build_apk.sh
           bash android/build_apk.sh
 
       - name: Upload APK artifact
