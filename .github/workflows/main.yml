@@ -1,0 +1,34 @@
+name: Build NieR Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Android build scripts & NDK
+        run: |
+          ls -la android/ games/nier/tools/
+          echo "NDK: $ANDROID_NDK_LATEST_HOME"
+          cmake --version
+          dotnet --version || true
+
+      - name: Configure and compile native libraries (libnier & libnierimport)
+        run: |
+          mkdir -p build_android && cd build_android
+          cmake .. -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-29 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DNX_GAME=nier \
+            -DNX_NCE=ON \
+            -DNX_RELEASE=ON \
+            -DVULKAN_SDK=/usr
+          cmake --build . --target nier nierimport -j$(nproc)
