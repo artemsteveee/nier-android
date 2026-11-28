@@ -12,10 +12,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup latest Vulkan Headers
-        run: |
-          git clone --depth 1 https://github.com /tmp/vulkan-headers
-          echo "VULKAN_HEADERS_DIR=/tmp/vulkan-headers/include" >> $GITHUB_ENV
+      - name: Install Vulkan Headers
+        run: sudo apt-get update && sudo apt-get install -y libvulkan-dev
 
       - name: Inspect build_apk.sh
         run: cat android/build_apk.sh
@@ -24,8 +22,8 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
           ANDROID_NDK: ${{ env.ANDROID_NDK_LATEST_HOME }}
-          CFLAGS: -I/tmp/vulkan-headers/include
-          CXXFLAGS: -I/tmp/vulkan-headers/include
+          CFLAGS: -I/usr/include
+          CXXFLAGS: -I/usr/include
         run: |
           chmod +x android/build_apk.sh games/nier/tools/*.sh
           bash android/build_apk.sh
