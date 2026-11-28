@@ -12,25 +12,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare NDK symlink & Vulkan Headers
+      - name: Print CMakeLists.txt and build_apk.sh
         run: |
-          sudo apt-get update && sudo apt-get install -y libvulkan-dev ninja-build
-          sudo mkdir -p /usr/local/lib/android/sdk/ndk
-          sudo ln -sfn "$ANDROID_NDK_LATEST_HOME" /usr/local/lib/android/sdk/ndk/28.2.13676358
-          sudo cp -rf /usr/include/vulkan/* "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/vulkan/"
-
-      - name: Build APK via build_apk.sh
-        run: |
-          chmod +x android/build_apk.sh games/nier/tools/*.sh
-          sed -i 's/hades/nier/g' android/build_apk.sh
-          sed -i '1i set(NX_RELEASE ON CACHE BOOL "" FORCE)' CMakeLists.txt
-          bash android/build_apk.sh
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nier-android-apk
-          path: |
-            **/*.apk
-          if-no-files-found: warn
+          echo "=== CMakeLists.txt (lines 1-95) ==="
+          nl -ba CMakeLists.txt | sed -n '1,95p'
+          echo "=== android/build_apk.sh ==="
+          nl -ba android/build_apk.sh
