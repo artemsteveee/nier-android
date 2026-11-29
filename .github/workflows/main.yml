@@ -62,8 +62,10 @@ jobs:
           cpu_part = "\n".join(line for line in cpu_part.splitlines() if line != "}" and not line.startswith("} // namespace"))
           f2 = extract_func(p5r, "void pin_current_thread_to_little_cores")
           f3 = extract_func(p5r, "void reset_current_thread_affinity")
+          f4 = extract_func(p5r, "void note_controller")
+          f5 = extract_func(p5r, "std::string get_pipeline_cache_path").replace("\"p5r\"", "\"nier\"")
 
-          body = f1 + "\n\n" + cpu_part + "\n\n" + f2 + "\n\n" + f3
+          body = "\n\n".join(x for x in [f1, cpu_part, f2, f3, f4, f5] if x)
           if "namespace nx::plat" in nier:
               wrapped = "\nnamespace nx::plat {\n" + body + "\n} // namespace nx::plat\n"
           else:
@@ -72,7 +74,7 @@ jobs:
           nier = "#include <sys/resource.h>\n" + nier + wrapped
           with open("runtime/src/platform_android.cpp", "w") as f:
               f.write(nier)
-          print("Appended nx::plat block at EOF successfully")
+          print("Appended all 5 nx::plat helpers at EOF successfully")
           '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
