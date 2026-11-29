@@ -44,15 +44,17 @@ jobs:
               s2 = p5r.find("CpuMasks get_cpu_masks")
           e2 = p5r.find("\n}", p5r.find("void pin_current_thread_to_little_cores")) + 2
           funcs = "\n" + p5r[s1:e1] + "\n\n" + p5r[s2:e2] + "\n"
+          while funcs.count("{") < funcs.count("}"):
+              funcs = funcs[:funcs.rfind("}")]
           ns_end = nier.find("} // namespace nx::plat")
           if ns_end == -1:
               ns_end = nier.find("} // namespace plat")
           if ns_end == -1:
               ns_end = nier.rfind("extern \"C\"")
-          nier = "#include <sys/resource.h>\n" + nier[:ns_end] + funcs + nier[ns_end:]
+          nier = "#include <sys/resource.h>\n" + nier[:ns_end] + funcs + "\n" + nier[ns_end:]
           with open("runtime/src/platform_android.cpp", "w") as f:
               f.write(nier)
-          print("Successfully merged CPU masks & thread priority into NieR platform_android.cpp")
+          print("Balanced braces & merged CPU masks into NieR platform_android.cpp")
           '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
