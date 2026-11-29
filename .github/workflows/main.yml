@@ -53,13 +53,17 @@ jobs:
           sudo cp -rf vulkan-headers/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
           rm -rf vulkan-headers
 
-      - name: Generate Debug Keystore & Build APK
+      - name: Generate Debug Keystore & Build 16KB-aligned APK
         run: |
           chmod +x android/build_apk.sh games/nier/tools/*.sh
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
+          sed -i 's/zipalign" -f -p 4/zipalign" -f -P 16 -p 4/g' android/build_apk.sh
           bash android/build_apk.sh --game nier
+          APK_FILE=$(find . -name "nier.apk" | head -n 1)
+          echo "=== FINAL APK CONTENTS ==="
+          unzip -l "$APK_FILE"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -69,3 +73,4 @@ jobs:
           path: |
             **/apk/nier.apk
           if-no-files-found: warn
+
