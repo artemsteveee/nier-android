@@ -63,7 +63,7 @@ jobs:
           f2 = extract_func(p5r, "void pin_current_thread_to_little_cores")
           f3 = extract_func(p5r, "void reset_current_thread_affinity")
           f4 = "void note_controller(int) {}"
-          f5 = "std::string get_pipeline_cache_path() { return \"/storage/emulated/0/NieR Automata/pipeline_cache.bin\"; }"
+          f5 = "const char* get_pipeline_cache_path() { return \"/storage/emulated/0/NieR Automata/pipeline_cache.bin\"; }"
 
           body = "\n\n".join(x for x in [f1, cpu_part, f2, f3, f4, f5] if x)
           if "namespace nx::plat" in nier:
@@ -71,10 +71,10 @@ jobs:
           else:
               wrapped = "\nnamespace nx {\nnamespace plat {\n" + body + "\n} // namespace plat\n} // namespace nx\n"
 
-          nier = "#include <sys/resource.h>\n#include <string>\n" + nier + wrapped
+          nier = "#include <sys/resource.h>\n" + nier + wrapped
           with open("runtime/src/platform_android.cpp", "w") as f:
               f.write(nier)
-          print("Appended all 5 nx::plat helpers at EOF successfully")
+          print("Appended all 5 nx::plat helpers with exact const char* signature")
           '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
@@ -131,4 +131,3 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: /tmp/nier-opt.apk
-
