@@ -12,65 +12,13 @@ jobs:
       - name: Checkout NieR repository
         uses: actions/checkout@v4
 
-      - name: Checkout P5R repository
-        uses: actions/checkout@v4
-        with:
-          repository: Brandon04Gonzalez/p5r-android
-          path: p5r
-
-      - name: Checkout Vulkan Headers
-        uses: actions/checkout@v4
-        with:
-          repository: KhronosGroup/Vulkan-Headers
-          path: vulkan-headers
-
-      - name: Transplant P5R v0.5.13 runtime into NieR
-        run: |
-          cp -f runtime/src/hle_opus.cpp /tmp/hle_opus.cpp
-          rm -rf runtime
-          cp -rf p5r/runtime runtime
-          cp -f /tmp/hle_opus.cpp runtime/src/hle_opus.cpp
-          sed -i 's/"p5r"/"nier"/g' runtime/src/platform_android.cpp
-          rm -rf p5r
-
-      - name: Extract pre-translated shaders & link wonder launcher
+      - name: Inspect android folder & official APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          echo "=== ANDROID FOLDER TREE ==="
+          find android -maxdepth 4
           gh release download --repo Brandon04Gonzalez/nier-android --pattern "*.apk" -D /tmp/orig_apk
           ORIG_APK=$(find /tmp/orig_apk -name "*.apk" | head -n 1)
-          mkdir -p android/wonder/assets
-          unzip -o "$ORIG_APK" "assets/spirv.zip" "assets/spirv.id" -d /tmp/orig_extracted || true
-          cp -fv /tmp/orig_extracted/assets/* android/wonder/assets/ || true
-          ln -sfn wonder android/nier
-          ls -la android/nier/
-
-      - name: Prepare NDK symlink & Vulkan 1.4 Headers
-        run: |
-          sudo apt-get update && sudo apt-get install -y ninja-build
-          sudo mkdir -p /usr/local/lib/android/sdk/ndk
-          sudo ln -sfn "$ANDROID_NDK_LATEST_HOME" /usr/local/lib/android/sdk/ndk/28.2.13676358
-          sudo cp -rf vulkan-headers/include/vulkan/* "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/vulkan/"
-          sudo cp -rf vulkan-headers/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
-          rm -rf vulkan-headers
-
-      - name: Generate Debug Keystore & Build Full APK
-        run: |
-          chmod +x android/build_apk.sh games/nier/tools/*.sh
-          mkdir -p ~/.android
-          keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
-          sed -i 's/zipalign" -f -p 4/zipalign" -f -P 16 4/g' android/build_apk.sh
-          bash android/build_apk.sh --game nier
-          APK_FILE=$(find . -name "nier.apk" | head -n 1)
-          echo "=== OUR APK STRUCTURE ==="
-          unzip -l "$APK_FILE"
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: nier-android-opt-apk
-          path: |
-            **/apk/nier.apk
-          if-no-files-found: warn
+          echo "=== OFFICIAL APK STRUCTURE ==="
+          unzip -l "$ORIG_APK"
