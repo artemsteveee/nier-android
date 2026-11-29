@@ -40,6 +40,8 @@ jobs:
 
           def extract_func(src, sig):
               start = src.find(sig)
+              if start == -1:
+                  return ""
               brace_start = src.find("{", start)
               depth = 0
               for i in range(brace_start, len(src)):
@@ -59,13 +61,14 @@ jobs:
           cpu_part = p5r[s_cpu:e_cpu]
           cpu_part = "\n".join(line for line in cpu_part.splitlines() if line != "}" and not line.startswith("} // namespace"))
           f2 = extract_func(p5r, "void pin_current_thread_to_little_cores")
+          f3 = extract_func(p5r, "void reset_current_thread_affinity")
 
-          funcs = "\n" + f1 + "\n\n" + cpu_part + "\n\n" + f2 + "\n"
+          funcs = "\nnamespace plat {\n" + f1 + "\n\n" + cpu_part + "\n\n" + f2 + "\n\n" + f3 + "\n} // namespace plat\n"
           ns_end = nier.rfind("} // namespace")
           nier = "#include <sys/resource.h>\n" + nier[:ns_end] + funcs + "\n" + nier[ns_end:]
           with open("runtime/src/platform_android.cpp", "w") as f:
               f.write(nier)
-          print("Injected clean functions right before } // namespace at index", ns_end)
+          print("Injected all 3 symbols inside namespace plat right before } // namespace")
           '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
@@ -122,3 +125,4 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: /tmp/nier-opt.apk
+
