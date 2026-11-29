@@ -24,16 +24,16 @@ jobs:
           repository: KhronosGroup/Vulkan-Headers
           path: vulkan-headers
 
-      - name: Transplant P5R v0.5.13 GPU/CPU runtime into NieR (keep NieR display/audio/HID)
+      - name: Cherry-pick P5R v0.5.13 performance modules into native NieR runtime
         run: |
-          mkdir -p /tmp/nier_keep
-          cp -f runtime/src/hle_opus.cpp runtime/src/hle_audio.cpp runtime/src/hle_hid.cpp runtime/src/platform_android.cpp runtime/src/vk_swapchain.cpp runtime/src/nvn_present.cpp /tmp/nier_keep/ 2>/dev/null || true
-          cp -f p5r/runtime/src/platform_android.cpp /tmp/p5r_platform.cpp
-          rm -rf runtime
-          cp -rf p5r/runtime runtime
-          cp -f /tmp/nier_keep/* runtime/src/ 2>/dev/null || true
+          for f in threads.cpp nvn_replay.cpp nvn_pipeline_cache.cpp nvn_dedup.cpp; do
+            if [ -f "p5r/runtime/src/$f" ]; then
+              cp -f "p5r/runtime/src/$f" "runtime/src/$f"
+              echo "Updated $f from P5R v0.5.13"
+            fi
+          done
           python3 -c '
-          with open("/tmp/p5r_platform.cpp") as f:
+          with open("p5r/runtime/src/platform_android.cpp") as f:
               p5r = f.read()
           with open("runtime/src/platform_android.cpp") as f:
               nier = f.read()
@@ -74,19 +74,7 @@ jobs:
           nier = "#include <sys/resource.h>\n" + nier + wrapped
           with open("runtime/src/platform_android.cpp", "w") as f:
               f.write(nier)
-          print("Injected nx::plat helpers cleanly")
-          '
-          sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
-          python3 -c '
-          import glob, re
-          for path in glob.glob("runtime/src/*.cpp"):
-              with open(path, "r") as f:
-                  s = f.read()
-              if "NieR:Automata 1.0.3" in s:
-                  s = re.sub(r"\"[0-9A-Fa-f]{16,64}\"", "\"3C10EC35C5EF4C3686B4053AFB0E58E78F80C850000000000000000000000000\"", s)
-                  with open(path, "w") as f:
-                      f.write(s)
-                  print("Patched build check in", path)
+          print("Added Helio G100 thread affinity helpers cleanly")
           '
           rm -rf p5r
 
@@ -131,3 +119,4 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: /tmp/nier-opt.apk
+
