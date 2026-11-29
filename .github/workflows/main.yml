@@ -51,6 +51,12 @@ jobs:
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
           sed -i 's|--ks [^ ]*|--ks ~/.android/debug.keystore|g; s|--ks-pass [^ ]*|--ks-pass pass:android|g; s|--key-pass [^ ]*|--key-pass pass:android|g' android/build_apk.sh
           bash android/build_apk.sh
+          APK_FILE=$(find . -name "nier.apk" | head -n 1)
+          echo "=== APK CONTENTS ==="
+          unzip -l "$APK_FILE"
+          APKSIGNER=$(find /usr/local/lib/android/sdk/build-tools -name "apksigner" | sort -V | tail -n 1)
+          "$APKSIGNER" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true "$APK_FILE"
+          "$APKSIGNER" verify -v "$APK_FILE"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -58,5 +64,5 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: |
-            **/*.apk
+            **/apk/nier.apk
           if-no-files-found: warn
