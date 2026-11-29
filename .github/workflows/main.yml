@@ -1,4 +1,4 @@
-nameэname: Build NieR Android APK
+name: Build NieR Android APK
 
 on:
   workflow_dispatch:
@@ -120,3 +120,5 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: /tmp/nier-opt.apk
+
+          
