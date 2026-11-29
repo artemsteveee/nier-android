@@ -39,10 +39,11 @@ jobs:
         run: |
           gh release download --repo Brandon04Gonzalez/nier-android --pattern "*.apk" -D /tmp/orig_apk
           ORIG_APK=$(find /tmp/orig_apk -name "*.apk" | head -n 1)
+          echo "=== OFFICIAL APK STRUCTURE ==="
+          unzip -l "$ORIG_APK"
           mkdir -p android/nier/assets
           unzip -o "$ORIG_APK" "assets/spirv.zip" "assets/spirv.id" -d /tmp/orig_extracted || true
           cp -fv /tmp/orig_extracted/assets/* android/nier/assets/ || true
-          ls -lh android/nier/assets/
 
       - name: Prepare NDK symlink & Vulkan 1.4 Headers
         run: |
@@ -59,10 +60,10 @@ jobs:
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
-          sed -i 's/zipalign" -f -p 4/zipalign" -f -P 16 -p 4/g' android/build_apk.sh
+          sed -i 's/zipalign" -f -p 4/zipalign" -f -P 16/g' android/build_apk.sh
           bash android/build_apk.sh --game nier
           APK_FILE=$(find . -name "nier.apk" | head -n 1)
-          echo "=== FINAL APK CONTENTS ==="
+          echo "=== OUR APK STRUCTURE ==="
           unzip -l "$APK_FILE"
 
       - name: Upload APK artifact
