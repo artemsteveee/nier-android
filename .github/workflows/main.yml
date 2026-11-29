@@ -12,7 +12,7 @@ jobs:
       - name: Checkout NieR repository
         uses: actions/checkout@v4
 
-      - name: Checkout P5R repository
+      - name: Checkout P5R repository (v0.5.13 full base)
         uses: actions/checkout@v4
         with:
           repository: Brandon04Gonzalez/p5r-android
@@ -24,58 +24,28 @@ jobs:
           repository: KhronosGroup/Vulkan-Headers
           path: vulkan-headers
 
-      - name: Transplant P5R v0.5.13 GPU/CPU runtime into NieR (merge platform_android.cpp)
+      - name: Build NieR on top of full P5R v0.5.13 launcher & runtime
         run: |
-          mkdir -p /tmp/nier_keep
-          cp -f runtime/src/hle_opus.cpp runtime/src/hle_audio.cpp runtime/src/hle_hid.cpp runtime/src/platform_android.cpp /tmp/nier_keep/ 2>/dev/null || true
-          cp -f p5r/runtime/src/platform_android.cpp /tmp/p5r_platform.cpp
-          rm -rf runtime
+          mkdir -p /tmp/nier_game
+          cp -rf games/nier /tmp/nier_game/nier
+          cp -f runtime/src/hle_opus.cpp /tmp/nier_game/hle_opus.cpp
+          cp -rf android/vendor/importer /tmp/nier_game/importer 2>/dev/null || true
+
+          rm -rf runtime games android CMakeLists.txt
           cp -rf p5r/runtime runtime
-          cp -f /tmp/nier_keep/* runtime/src/ 2>/dev/null || true
-          python3 -c '
-          with open("/tmp/p5r_platform.cpp") as f:
-              p5r = f.read()
-          with open("runtime/src/platform_android.cpp") as f:
-              nier = f.read()
+          cp -rf p5r/games games
+          cp -rf p5r/android android
+          cp -f p5r/CMakeLists.txt CMakeLists.txt
 
-          def extract_func(src, sig):
-              start = src.find(sig)
-              if start == -1:
-                  return ""
-              brace_start = src.find("{", start)
-              depth = 0
-              for i in range(brace_start, len(src)):
-                  if src[i] == "{":
-                      depth += 1
-                  elif src[i] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          return src[start:i+1]
-              return ""
+          rm -rf games/nier
+          cp -rf /tmp/nier_game/nier games/nier
+          cp -f /tmp/nier_game/hle_opus.cpp runtime/src/hle_opus.cpp
+          if [ -d /tmp/nier_game/importer ]; then
+            rm -rf android/vendor/importer
+            cp -rf /tmp/nier_game/importer android/vendor/importer
+          fi
 
-          f1 = extract_func(p5r, "void set_thread_priority")
-          s_cpu = p5r.find("struct CpuMasks")
-          e_cpu = p5r.find("void pin_current_thread_to_big_cores")
-          if e_cpu == -1:
-              e_cpu = p5r.find("void pin_current_thread_to_little_cores")
-          cpu_part = p5r[s_cpu:e_cpu]
-          cpu_part = "\n".join(line for line in cpu_part.splitlines() if line != "}" and not line.startswith("} // namespace"))
-          f2 = extract_func(p5r, "void pin_current_thread_to_little_cores")
-          f3 = extract_func(p5r, "void reset_current_thread_affinity")
-          f4 = "void note_controller(int) {}"
-          f5 = "const char* get_pipeline_cache_path() { return \"/storage/emulated/0/NieR Automata/pipeline_cache.bin\"; }"
-
-          body = "\n\n".join(x for x in [f1, cpu_part, f2, f3, f4, f5] if x)
-          if "namespace nx::plat" in nier:
-              wrapped = "\nnamespace nx::plat {\n" + body + "\n} // namespace nx::plat\n"
-          else:
-              wrapped = "\nnamespace nx {\nnamespace plat {\n" + body + "\n} // namespace plat\n} // namespace nx\n"
-
-          nier = "#include <sys/resource.h>\n" + nier + wrapped
-          with open("runtime/src/platform_android.cpp", "w") as f:
-              f.write(nier)
-          print("Appended all 5 nx::plat helpers with exact const char* signature")
-          '
+          sed -i 's/"p5r"/"nier"/g' runtime/src/platform_android.cpp
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
           import glob, re
@@ -99,31 +69,14 @@ jobs:
           sudo cp -rf vulkan-headers/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
           rm -rf vulkan-headers
 
-      - name: Build optimized libnier.so & repack official APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build full optimized nier-opt.apk
         run: |
           chmod +x android/build_apk.sh games/nier/tools/*.sh
-          mkdir -p ~/.android /tmp/orig_apk /tmp/repack
+          mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
           bash android/build_apk.sh --game nier
-
-          gh release download --repo Brandon04Gonzalez/nier-android --pattern "*.apk" -D /tmp/orig_apk
-          ORIG_APK=$(find /tmp/orig_apk -name "*.apk" | head -n 1)
-          unzip -q "$ORIG_APK" -d /tmp/repack
-          rm -rf /tmp/repack/META-INF
-          unzip -p ./private/nier/apk/nier.apk lib/arm64-v8a/libnier.so > /tmp/repack/lib/arm64-v8a/libnier.so
-
-          cd /tmp/repack
-          zip -q -r /tmp/unaligned.apk . -x "lib/*" "resources.arsc"
-          zip -q -0 /tmp/unaligned.apk resources.arsc
-          zip -q -0 -r /tmp/unaligned.apk lib
-
-          BT=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          "$BT/zipalign" -f -P 16 4 /tmp/unaligned.apk /tmp/nier-opt.apk
-          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true /tmp/nier-opt.apk
-          "$BT/apksigner" verify -v /tmp/nier-opt.apk
+          cp -f ./private/nier/apk/nier.apk /tmp/nier-opt.apk
           ls -lh /tmp/nier-opt.apk
 
       - name: Upload APK artifact
@@ -131,3 +84,4 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: /tmp/nier-opt.apk
+
