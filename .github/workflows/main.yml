@@ -60,7 +60,7 @@ jobs:
           mkdir -p ~/.android
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
-          sed -i 's/zipalign" -f -p 4/zipalign" -f -P 16/g' android/build_apk.sh
+          sed -i 's/zipalign" -f -p 4/zipalign" -f -P 16 4/g' android/build_apk.sh
           bash android/build_apk.sh --game nier
           APK_FILE=$(find . -name "nier.apk" | head -n 1)
           echo "=== OUR APK STRUCTURE ==="
