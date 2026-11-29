@@ -24,15 +24,18 @@ jobs:
           repository: KhronosGroup/Vulkan-Headers
           path: vulkan-headers
 
-      - name: Transplant P5R v0.5.13 runtime into NieR
+      - name: Transplant P5R v0.5.13 runtime into NieR (with NieR HID TouchScreen)
         run: |
+          echo "=== ORIGINAL NIER TOUCHSCREEN ==="
+          grep -rn -C 15 "GetTouchScreenState" runtime/src/ || true
+          echo "=== P5R TOUCHSCREEN ==="
+          grep -rn -C 15 "GetTouchScreenState" p5r/runtime/src/ || true
           cp -f runtime/src/hle_opus.cpp /tmp/hle_opus.cpp
-          ORIG_BUILD_IDS=$(grep -rn "this port is made for" runtime/src/ | head -n 1)
-          echo "=== ORIGINAL NIER BUILD CHECK ==="
-          grep -rn -C 15 "this port is made for" runtime/src/ || true
+          cp -f runtime/src/*hid*.cpp /tmp/ 2>/dev/null || true
           rm -rf runtime
           cp -rf p5r/runtime runtime
           cp -f /tmp/hle_opus.cpp runtime/src/hle_opus.cpp
+          cp -f /tmp/*hid*.cpp runtime/src/ 2>/dev/null || true
           sed -i 's/"p5r"/"nier"/g' runtime/src/platform_android.cpp
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
