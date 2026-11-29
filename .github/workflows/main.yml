@@ -59,7 +59,8 @@ jobs:
           unzip -p ./private/nier/apk/nier.apk lib/arm64-v8a/libnier.so > /tmp/repack/lib/arm64-v8a/libnier.so
 
           cd /tmp/repack
-          zip -q -r /tmp/unaligned.apk . -x "lib/*"
+          zip -q -r /tmp/unaligned.apk . -x "lib/*" "resources.arsc"
+          zip -q -0 /tmp/unaligned.apk resources.arsc
           zip -q -0 -r /tmp/unaligned.apk lib
 
           BT=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
