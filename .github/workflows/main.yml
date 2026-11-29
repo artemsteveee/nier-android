@@ -82,7 +82,7 @@ jobs:
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           unzip -p "$ORIG_APK" lib/arm64-v8a/libnierimport.so > android/app/src/main/jniLibs/arm64-v8a/libnierimport.so
 
-          bash android/build_apk.sh --game nier --gradle
+          bash android/build_apk.sh --game nier
           APK_OUT=$(find ./private/nier -name "*.apk" | head -n 1)
           cp -f "$APK_OUT" /tmp/nier-opt.apk
           ls -lh /tmp/nier-opt.apk
