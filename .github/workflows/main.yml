@@ -37,24 +37,32 @@ jobs:
               p5r = f.read()
           with open("runtime/src/platform_android.cpp") as f:
               nier = f.read()
-          s1 = p5r.find("void set_thread_priority")
-          e1 = p5r.find("\n}", s1) + 2
-          s2 = p5r.find("struct CpuMasks")
-          if s2 == -1:
-              s2 = p5r.find("CpuMasks get_cpu_masks")
-          e2 = p5r.find("\n}", p5r.find("void pin_current_thread_to_little_cores")) + 2
-          funcs = "\n" + p5r[s1:e1] + "\n\n" + p5r[s2:e2] + "\n"
-          while funcs.count("{") < funcs.count("}"):
-              funcs = funcs[:funcs.rfind("}")]
-          ns_end = nier.find("} // namespace nx::plat")
-          if ns_end == -1:
-              ns_end = nier.find("} // namespace plat")
-          if ns_end == -1:
-              ns_end = nier.rfind("extern \"C\"")
+
+          def extract_func(src, sig):
+              start = src.find(sig)
+              brace_start = src.find("{", start)
+              depth = 0
+              for i in range(brace_start, len(src)):
+                  if src[i] == "{":
+                      depth += 1
+                  elif src[i] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return src[start:i+1]
+              return ""
+
+          f1 = extract_func(p5r, "void set_thread_priority")
+          s_cpu = p5r.find("struct CpuMasks")
+          e_cpu = p5r.find("void pin_current_thread_to_little_cores")
+          cpu_part = p5r[s_cpu:e_cpu] if s_cpu != -1 else extract_func(p5r, "CpuMasks get_cpu_masks")
+          f2 = extract_func(p5r, "void pin_current_thread_to_little_cores")
+
+          funcs = "\n" + f1 + "\n\n" + cpu_part + "\n\n" + f2 + "\n"
+          ns_end = nier.rfind("} // namespace")
           nier = "#include <sys/resource.h>\n" + nier[:ns_end] + funcs + "\n" + nier[ns_end:]
           with open("runtime/src/platform_android.cpp", "w") as f:
               f.write(nier)
-          print("Balanced braces & merged CPU masks into NieR platform_android.cpp")
+          print("Injected balanced functions right before } // namespace at index", ns_end)
           '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
