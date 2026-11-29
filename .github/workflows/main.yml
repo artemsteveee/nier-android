@@ -27,10 +27,25 @@ jobs:
       - name: Transplant P5R v0.5.13 runtime into NieR
         run: |
           cp -f runtime/src/hle_opus.cpp /tmp/hle_opus.cpp
+          ORIG_BUILD_IDS=$(grep -rn "this port is made for" runtime/src/ | head -n 1)
+          echo "=== ORIGINAL NIER BUILD CHECK ==="
+          grep -rn -C 15 "this port is made for" runtime/src/ || true
           rm -rf runtime
           cp -rf p5r/runtime runtime
           cp -f /tmp/hle_opus.cpp runtime/src/hle_opus.cpp
           sed -i 's/"p5r"/"nier"/g' runtime/src/platform_android.cpp
+          sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
+          python3 -c '
+          import glob, re
+          for path in glob.glob("runtime/src/*.cpp"):
+              with open(path, "r") as f:
+                  s = f.read()
+              if "NieR:Automata 1.0.3" in s:
+                  s = re.sub(r"\"[0-9A-Fa-f]{16,64}\"", "\"3C10EC35C5EF4C3686B4053AFB0E58E78F80C850000000000000000000000000\"", s)
+                  with open(path, "w") as f:
+                      f.write(s)
+                  print("Patched build check in", path)
+          '
           rm -rf p5r
 
       - name: Prepare NDK symlink & Vulkan 1.4 Headers
