@@ -37,15 +37,20 @@ jobs:
               p5r = f.read()
           with open("runtime/src/platform_android.cpp") as f:
               nier = f.read()
-          idx = p5r.find("set_thread_priority")
-          if idx != -1:
-              start = p5r.rfind("\n", 0, idx)
-              extra = p5r[start:]
-              extra = extra.replace("\"p5r\"", "\"nier\"")
-              nier = nier + "\n// === Merged from P5R v0.5.13 ===\n" + extra
-              with open("runtime/src/platform_android.cpp", "w") as f:
-                  f.write(nier)
-              print("Successfully appended P5R thread/ADPF helpers to NieR platform_android.cpp")
+          s1 = p5r.find("void set_thread_priority")
+          e1 = p5r.find("\n}", s1) + 2
+          s2 = p5r.find("void pin_current_thread_to_little_cores")
+          e2 = p5r.find("\n}", s2) + 2
+          funcs = "\n" + p5r[s1:e1] + "\n\n" + p5r[s2:e2] + "\n"
+          ns_end = nier.find("} // namespace nx::plat")
+          if ns_end == -1:
+              ns_end = nier.find("} // namespace plat")
+          if ns_end == -1:
+              ns_end = nier.rfind("extern \"C\"")
+          nier = nier[:ns_end] + funcs + nier[ns_end:]
+          with open("runtime/src/platform_android.cpp", "w") as f:
+              f.write(nier)
+          print("Injected set_thread_priority & pin_current_thread_to_little_cores into namespace nx::plat")
           '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
@@ -102,3 +107,4 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: /tmp/nier-opt.apk
+
