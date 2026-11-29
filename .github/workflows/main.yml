@@ -56,7 +56,7 @@ jobs:
           ORIG_APK=$(find /tmp/orig_apk -name "*.apk" | head -n 1)
           unzip -q "$ORIG_APK" -d /tmp/repack
           rm -rf /tmp/repack/META-INF
-          cp -fv build_android_nier/libnier.so /tmp/repack/lib/arm64-v8a/libnier.so
+          unzip -p ./private/nier/apk/nier.apk lib/arm64-v8a/libnier.so > /tmp/repack/lib/arm64-v8a/libnier.so
 
           cd /tmp/repack
           zip -q -r /tmp/unaligned.apk . -x "lib/*"
