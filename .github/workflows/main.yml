@@ -55,7 +55,7 @@ jobs:
           s_cpu = p5r.find("struct CpuMasks")
           e_cpu = p5r.find("void pin_current_thread_to_little_cores")
           cpu_part = p5r[s_cpu:e_cpu] if s_cpu != -1 else extract_func(p5r, "CpuMasks get_cpu_masks")
-          cpu_part = "\n".join(line for line in cpu_part.splitlines() if not line.strip().startswith("}"))
+          cpu_part = cpu_part.replace("} // namespace", "")
           f2 = extract_func(p5r, "void pin_current_thread_to_little_cores")
 
           funcs = "\n" + f1 + "\n\n" + cpu_part + "\n\n" + f2 + "\n"
@@ -120,5 +120,3 @@ jobs:
         with:
           name: nier-android-opt-apk
           path: /tmp/nier-opt.apk
-
-          
