@@ -24,13 +24,29 @@ jobs:
           repository: KhronosGroup/Vulkan-Headers
           path: vulkan-headers
 
-      - name: Transplant P5R v0.5.13 GPU/CPU runtime into NieR (keep NieR platform/audio/HID)
+      - name: Transplant P5R v0.5.13 GPU/CPU runtime into NieR (merge platform_android.cpp)
         run: |
           mkdir -p /tmp/nier_keep
           cp -f runtime/src/hle_opus.cpp runtime/src/hle_audio.cpp runtime/src/hle_hid.cpp runtime/src/platform_android.cpp /tmp/nier_keep/ 2>/dev/null || true
+          cp -f p5r/runtime/src/platform_android.cpp /tmp/p5r_platform.cpp
           rm -rf runtime
           cp -rf p5r/runtime runtime
           cp -f /tmp/nier_keep/* runtime/src/ 2>/dev/null || true
+          python3 -c '
+          with open("/tmp/p5r_platform.cpp") as f:
+              p5r = f.read()
+          with open("runtime/src/platform_android.cpp") as f:
+              nier = f.read()
+          idx = p5r.find("set_thread_priority")
+          if idx != -1:
+              start = p5r.rfind("\n", 0, idx)
+              extra = p5r[start:]
+              extra = extra.replace("\"p5r\"", "\"nier\"")
+              nier = nier + "\n// === Merged from P5R v0.5.13 ===\n" + extra
+              with open("runtime/src/platform_android.cpp", "w") as f:
+                  f.write(nier)
+              print("Successfully appended P5R thread/ADPF helpers to NieR platform_android.cpp")
+          '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
           import glob, re
