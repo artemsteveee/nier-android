@@ -12,7 +12,7 @@ jobs:
       - name: Checkout NieR repository
         uses: actions/checkout@v4
 
-      - name: Checkout P5R repository (v0.5.13)
+      - name: Checkout P5R repository (v0.5.13 full base)
         uses: actions/checkout@v4
         with:
           repository: Brandon04Gonzalez/p5r-android
@@ -24,12 +24,26 @@ jobs:
           repository: KhronosGroup/Vulkan-Headers
           path: vulkan-headers
 
-      - name: Transplant P5R v0.5.13 runtime into NieR
+      - name: Merge NieR game & icons into P5R v0.5.13 full project
         run: |
-          cp -f runtime/src/hle_opus.cpp /tmp/hle_opus.cpp
-          rm -rf runtime
+          mkdir -p /tmp/nier_keep
+          cp -rf games/nier /tmp/nier_keep/nier
+          cp -f runtime/src/hle_opus.cpp /tmp/nier_keep/hle_opus.cpp
+          cp -rf android/app/src/main/res /tmp/nier_keep/res 2>/dev/null || true
+
+          rm -rf runtime games android CMakeLists.txt
           cp -rf p5r/runtime runtime
-          cp -f /tmp/hle_opus.cpp runtime/src/hle_opus.cpp
+          cp -rf p5r/games games
+          cp -rf p5r/android android
+          cp -f p5r/CMakeLists.txt CMakeLists.txt
+
+          rm -rf games/nier
+          cp -rf /tmp/nier_keep/nier games/nier
+          cp -f /tmp/nier_keep/hle_opus.cpp runtime/src/hle_opus.cpp
+          if [ -d /tmp/nier_keep/res ]; then
+            cp -rf /tmp/nier_keep/res/* android/app/src/main/res/ 2>/dev/null || true
+          fi
+
           sed -i 's/"p5r"/"nier"/g' runtime/src/platform_android.cpp
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
@@ -54,35 +68,23 @@ jobs:
           sudo cp -rf vulkan-headers/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
           rm -rf vulkan-headers
 
-      - name: Build optimized libnier.so & repack into v0.5.13 launcher APK
+      - name: Build full native NieR APK via Gradle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x android/build_apk.sh games/nier/tools/*.sh
-          mkdir -p ~/.android /tmp/orig_p5r /tmp/orig_nier /tmp/repack
+          mkdir -p ~/.android /tmp/orig_nier
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
-          bash android/build_apk.sh --game nier
 
-          gh release download --repo Brandon04Gonzalez/p5r-android --pattern "*.apk" -D /tmp/orig_p5r
           gh release download --repo Brandon04Gonzalez/nier-android --pattern "*.apk" -D /tmp/orig_nier
-          P5R_APK=$(find /tmp/orig_p5r -name "*.apk" | head -n 1)
-          NIER_APK=$(find /tmp/orig_nier -name "*.apk" | head -n 1)
+          ORIG_APK=$(find /tmp/orig_nier -name "*.apk" | head -n 1)
+          mkdir -p android/app/src/main/jniLibs/arm64-v8a
+          unzip -p "$ORIG_APK" lib/arm64-v8a/libnierimport.so > android/app/src/main/jniLibs/arm64-v8a/libnierimport.so
 
-          unzip -q "$P5R_APK" -d /tmp/repack
-          rm -rf /tmp/repack/META-INF
-          unzip -p ./private/nier/apk/nier.apk lib/arm64-v8a/libnier.so > /tmp/repack/lib/arm64-v8a/libp5r.so
-          unzip -p "$NIER_APK" lib/arm64-v8a/libnierimport.so > /tmp/repack/lib/arm64-v8a/libp5rimport.so
-
-          cd /tmp/repack
-          zip -q -r /tmp/unaligned.apk . -x "lib/*" "resources.arsc"
-          zip -q -0 /tmp/unaligned.apk resources.arsc
-          zip -q -0 -r /tmp/unaligned.apk lib
-
-          BT=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          "$BT/zipalign" -f -P 16 4 /tmp/unaligned.apk /tmp/nier-opt.apk
-          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true /tmp/nier-opt.apk
-          "$BT/apksigner" verify -v /tmp/nier-opt.apk
+          bash android/build_apk.sh --game nier --gradle
+          APK_OUT=$(find ./private/nier -name "*.apk" | head -n 1)
+          cp -f "$APK_OUT" /tmp/nier-opt.apk
           ls -lh /tmp/nier-opt.apk
 
       - name: Upload APK artifact
