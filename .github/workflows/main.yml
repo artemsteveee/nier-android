@@ -1,6 +1,9 @@
 name: Build NieR Android APK
 
 on:
+  workflow_dispatch:name: Build NieR Android APK
+
+on:
   workflow_dispatch:
   push:
     branches: [ main ]
@@ -68,35 +71,24 @@ jobs:
           sudo cp -rf vulkan-headers/include/vk_video "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/"
           rm -rf vulkan-headers
 
-      - name: Build full native NieR APK & pack all native libs
+      - name: Build full native NieR APK via build_apk.sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x android/build_apk.sh games/nier/tools/*.sh
-          mkdir -p ~/.android /tmp/orig_nier /tmp/repack /tmp/orig_libs
+          mkdir -p ~/.android /tmp/orig_nier /tmp/orig_libs
           keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           sed -i 's/option(NX_NCE .* OFF)/option(NX_NCE "" ON)/g; s/option(NX_RELEASE .* OFF)/option(NX_RELEASE "" ON)/g' CMakeLists.txt
 
-          bash android/build_apk.sh --game nier
-
           gh release download --repo Brandon04Gonzalez/nier-android --pattern "*.apk" -D /tmp/orig_nier
           ORIG_APK=$(find /tmp/orig_nier -name "*.apk" | head -n 1)
-
-          unzip -q ./private/nier/apk/nier.apk -d /tmp/repack
           unzip -q "$ORIG_APK" "lib/*" -d /tmp/orig_libs
           rm -f /tmp/orig_libs/lib/arm64-v8a/libnier.so
-          cp -rn /tmp/orig_libs/lib/* /tmp/repack/lib/
-          rm -rf /tmp/repack/META-INF
 
-          cd /tmp/repack
-          zip -q -r /tmp/unaligned.apk . -x "lib/*" "resources.arsc"
-          zip -q -0 /tmp/unaligned.apk resources.arsc
-          zip -q -0 -r /tmp/unaligned.apk lib
+          sed -i 's|zip -0 -r|cp -rn /tmp/orig_libs/lib/* lib/ \&\& zip -0 -r|g' android/build_apk.sh
+          bash android/build_apk.sh --game nier
 
-          BT=$(find /usr/local/lib/android/sdk/build-tools -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
-          "$BT/zipalign" -f -P 16 4 /tmp/unaligned.apk /tmp/nier-opt.apk
-          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true /tmp/nier-opt.apk
-          "$BT/apksigner" verify -v /tmp/nier-opt.apk
+          cp -f ./private/nier/apk/nier.apk /tmp/nier-opt.apk
           ls -lh /tmp/nier-opt.apk
 
       - name: Upload APK artifact
