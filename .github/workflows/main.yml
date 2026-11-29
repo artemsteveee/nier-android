@@ -53,8 +53,10 @@ jobs:
 
           f1 = extract_func(p5r, "void set_thread_priority")
           s_cpu = p5r.find("struct CpuMasks")
-          e_cpu = p5r.find("void pin_current_thread_to_little_cores")
-          cpu_part = p5r[s_cpu:e_cpu] if s_cpu != -1 else extract_func(p5r, "CpuMasks get_cpu_masks")
+          e_cpu = p5r.find("void pin_current_thread_to_big_cores")
+          if e_cpu == -1:
+              e_cpu = p5r.find("void pin_current_thread_to_little_cores")
+          cpu_part = p5r[s_cpu:e_cpu]
           cpu_part = "\n".join(line for line in cpu_part.splitlines() if line != "}" and not line.startswith("} // namespace"))
           f2 = extract_func(p5r, "void pin_current_thread_to_little_cores")
 
@@ -63,7 +65,7 @@ jobs:
           nier = "#include <sys/resource.h>\n" + nier[:ns_end] + funcs + "\n" + nier[ns_end:]
           with open("runtime/src/platform_android.cpp", "w") as f:
               f.write(nier)
-          print("Injected balanced functions right before } // namespace at index", ns_end)
+          print("Injected clean functions right before } // namespace at index", ns_end)
           '
           sed -i 's/this port is made for Persona 5 Royal 1.0.0/this port is made for NieR:Automata 1.0.3/g' runtime/src/*.cpp
           python3 -c '
